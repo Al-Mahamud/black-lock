@@ -104,9 +104,7 @@ Limits: Home and the notification shade can't be blocked by a normal app; Back i
 **Setup:**
 
 1. **Firebase:** in the Firebase console, open the project, then **Project settings → Your apps → Android app** with package `com.blacklock.black_lock`. Download `google-services.json` into `android/app/`. It is git-ignored. Without it the app still builds, with Analytics off.
-2. **AdMob:** replace Google's test IDs with your own:
-   - the **App ID** (`ca-app-pub-…~…`): `manifestPlaceholders["admobAppId"]` in `android/app/build.gradle.kts`
-   - the **banner ad unit ID** (`ca-app-pub-…/…`): `_realBanner` in `lib/ads.dart`. Debug builds always show test ads.
+2. **AdMob IDs:** the **App ID** is `manifestPlaceholders["admobAppId"]` in `android/app/build.gradle.kts`, and the **banner ad unit ID** is `_realBanner` in `lib/ads.dart`. Only release builds use the real banner. Debug and profile builds always show Google's test ads.
 3. **Consent form:** in AdMob, open **Privacy & messaging** and publish a GDPR message for the app.
 
 ## Build and test

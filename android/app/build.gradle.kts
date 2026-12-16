@@ -31,9 +31,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
-        // AdMob App ID ("ca-app-pub-…~…"). This is Google's test App ID: replace it with the real one
-        // from admob.google.com (Apps → App settings). The ad unit IDs are in lib/ads.dart.
-        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+        // AdMob App ID (admob.google.com → Apps → App settings). The ad unit IDs are in lib/ads.dart.
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-5015322877513236~2367303020"
     }
 
     buildTypes {

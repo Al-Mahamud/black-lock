@@ -12,8 +12,8 @@ class Ads {
   /// Google's sample banner unit: safe to tap, always fills.
   static const _testBanner = 'ca-app-pub-3940256099942544/9214589741';
 
-  /// Your banner unit from admob.google.com ("ca-app-pub-…/…"). Empty: test ads everywhere.
-  static const _realBanner = '';
+  /// The real banner unit: Apps → Black Lock → Ad units → Home banner.
+  static const _realBanner = 'ca-app-pub-5015322877513236/2730410890';
 
   /// Debug and profile builds always show test ads, so you never tap your own real ads.
   static String get bannerUnit =>
