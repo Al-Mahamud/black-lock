@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import 'analytics.dart';
 import 'lock_channel.dart';
 import 'theme.dart';
 
@@ -208,11 +209,14 @@ class _ShapePageState extends State<ShapePage> {
     final saved = await Navigator.of(context).push<List<double>>(
       MaterialPageRoute(builder: (_) => const DrawShapePage()),
     );
-    if (saved != null && mounted) setState(() => _shape = saved);
+    if (saved == null) return;
+    Analytics.log('shape_saved');
+    if (mounted) setState(() => _shape = saved);
   }
 
   Future<void> _reset() async {
     await LockChannel.resetUnlockShape();
+    Analytics.log('shape_reset');
     if (mounted) setState(() => _shape = null);
   }
 

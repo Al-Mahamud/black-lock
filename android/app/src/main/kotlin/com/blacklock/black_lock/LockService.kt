@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.view.HapticFeedbackConstants
@@ -41,6 +42,7 @@ class LockService : Service() {
         private const val ACTION_LOCK = "com.blacklock.LOCK"
         private const val ACTION_UNLOCK = "com.blacklock.UNLOCK"
         private const val EXTRA_DELAY_MS = "delayMs"
+        private const val EXTRA_SOURCE = "source"
         private const val CHANNEL_ID = "lock"
         private const val NOTIFICATION_ID = 1
 
@@ -50,17 +52,21 @@ class LockService : Service() {
 
         private var instance: LockService? = null
 
-        /** Must be called while the app is in front (activity or tile tap). */
-        fun lock(context: Context, delayMs: Long = 0) {
+        /**
+         * Must be called while the app is in front (activity or tile tap).
+         * [source] is only for analytics: button, delayed or tile.
+         */
+        fun lock(context: Context, delayMs: Long = 0, source: String) {
             val intent = Intent(context, LockService::class.java)
                 .setAction(ACTION_LOCK)
                 .putExtra(EXTRA_DELAY_MS, delayMs)
+                .putExtra(EXTRA_SOURCE, source)
             context.startForegroundService(intent)
         }
 
-        /** Main thread only. */
-        fun unlock() {
-            instance?.unlock()
+        /** Main thread only. [method] is only for analytics: app or tile. */
+        fun unlock(method: String) {
+            instance?.unlock(method)
         }
     }
 
@@ -69,6 +75,8 @@ class LockService : Service() {
     private var overlay: BlackOverlayView? = null
     private var screenOffReceiver: BroadcastReceiver? = null
     private val showOverlayRunnable = Runnable { showOverlay() }
+    private var lockSource = "button"
+    private var lockedAt = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -81,11 +89,12 @@ class LockService : Service() {
         when (intent?.action) {
             ACTION_LOCK -> {
                 val delayMs = intent.getLongExtra(EXTRA_DELAY_MS, 0)
+                intent.getStringExtra(EXTRA_SOURCE)?.let { lockSource = it }
                 // startForeground must come first on every path after startForegroundService.
                 goForeground(pending = delayMs > 0 && overlay == null)
                 if (!Settings.canDrawOverlays(this)) {
                     Toast.makeText(this, R.string.need_permission, Toast.LENGTH_LONG).show()
-                    unlock()
+                    unlock(method = null)
                 } else if (overlay == null) {
                     handler.removeCallbacks(showOverlayRunnable)
                     if (delayMs > 0) {
@@ -96,7 +105,7 @@ class LockService : Service() {
                     }
                 }
             }
-            ACTION_UNLOCK -> unlock()
+            ACTION_UNLOCK -> unlock("notification")
             else -> if (state == State.IDLE) stopSelf()
         }
         return START_NOT_STICKY
@@ -132,7 +141,7 @@ class LockService : Service() {
             windowManager.addView(view, params)
         } catch (e: RuntimeException) {
             Toast.makeText(this, R.string.lock_failed, Toast.LENGTH_LONG).show()
-            unlock()
+            unlock(method = null)
             return
         }
         overlay = view
@@ -140,6 +149,8 @@ class LockService : Service() {
         view.requestFocus()
         registerScreenOff()
         setState(State.LOCKED)
+        lockedAt = SystemClock.elapsedRealtime()
+        Analytics.log(this, "lock", "source" to lockSource)
         notify(buildNotification(pending = false))
     }
 
@@ -161,7 +172,7 @@ class LockService : Service() {
     /** Turning the screen off ends the lock, so the phone never wakes up to a "dead" black screen. */
     private fun registerScreenOff() {
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = unlock()
+            override fun onReceive(context: Context, intent: Intent) = unlock("power")
         }
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -178,11 +189,25 @@ class LockService : Service() {
         } else {
             HapticFeedbackConstants.VIRTUAL_KEY
         }
-        overlay?.performHapticFeedback(constant)
-        unlock()
+        val view = overlay
+        view?.performHapticFeedback(constant)
+        unlock(if (view?.customShape == true) "custom_shape" else "v_shape")
     }
 
-    fun unlock() {
+    /** [method] says how, for analytics; null when the lock failed to start, which isn't logged. */
+    fun unlock(method: String?) {
+        if (method != null) {
+            when (state) {
+                State.LOCKED -> Analytics.log(
+                    this,
+                    "unlock",
+                    "method" to method,
+                    "locked_seconds" to (SystemClock.elapsedRealtime() - lockedAt) / 1000,
+                )
+                State.PENDING -> Analytics.log(this, "lock_cancelled", "source" to lockSource)
+                State.IDLE -> {}
+            }
+        }
         handler.removeCallbacks(showOverlayRunnable)
         overlay?.let { view ->
             try {
@@ -199,7 +224,7 @@ class LockService : Service() {
     }
 
     override fun onDestroy() {
-        if (state != State.IDLE) unlock()
+        if (state != State.IDLE) unlock("system")
         if (instance === this) instance = null
         super.onDestroy()
     }

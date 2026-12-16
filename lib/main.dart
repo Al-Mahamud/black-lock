@@ -1,11 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'ads.dart';
+import 'analytics.dart';
 import 'lock_channel.dart';
 import 'lock_orb.dart';
 import 'shape_pages.dart';
 import 'theme.dart';
 
-void main() => runApp(const BlackLockApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  unawaited(Analytics.init());
+  runApp(const BlackLockApp());
+  Ads.init(); // may show Google's consent form first (EU, UK, …)
+}
 
 class BlackLockApp extends StatelessWidget {
   const BlackLockApp({super.key});
@@ -134,6 +143,7 @@ class _HomePageState extends State<HomePage>
   Widget build(BuildContext context) {
     final allowed = _allowed;
     return Scaffold(
+      bottomNavigationBar: const HomeBanner(),
       body: SafeArea(
         child: allowed == null
             ? const SizedBox.shrink()
@@ -361,6 +371,15 @@ class _Footer extends StatelessWidget {
             textAlign: TextAlign.center,
             style: hint,
           ),
+        ),
+        ValueListenableBuilder(
+          valueListenable: Ads.privacyOptions,
+          builder: (context, show, _) => show
+              ? const TextButton(
+                  onPressed: Ads.showPrivacyOptions,
+                  child: Text('Privacy settings'),
+                )
+              : const SizedBox.shrink(),
         ),
         if (showTile) ...[
           const SizedBox(height: 14),

@@ -19,7 +19,7 @@ class LockTileService : TileService() {
 
     override fun onClick() {
         if (LockService.state != LockService.State.IDLE) {
-            LockService.unlock()
+            LockService.unlock("tile")
             return
         }
         if (isLocked) unlockAndRun { openLockScreen() } else openLockScreen()

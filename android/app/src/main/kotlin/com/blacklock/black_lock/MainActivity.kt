@@ -42,11 +42,11 @@ class MainActivity : FlutterActivity() {
                 }
                 "lock" -> {
                     val delayMs = (call.argument<Number>("delayMs") ?: 0).toLong()
-                    LockService.lock(this, delayMs)
+                    LockService.lock(this, delayMs, source = if (delayMs > 0) "delayed" else "button")
                     result.success(null)
                 }
                 "unlock" -> {
-                    LockService.unlock()
+                    LockService.unlock("app")
                     result.success(null)
                 }
                 "canAddTile" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)

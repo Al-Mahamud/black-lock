@@ -22,6 +22,9 @@ class BlackOverlayView(context: Context, private val onUnlock: () -> Unit) : Vie
     private val detector: UnlockGesture =
         ShapeStore.load(context)?.let { ShapeUnlockDetector(it, density) }
             ?: VGestureDetector(minArmPx = 70 * density)
+
+    /** True when unlocking takes the user's own shape rather than the default V. */
+    val customShape get() = detector is ShapeUnlockDetector
     private val shownAt = SystemClock.uptimeMillis()
 
     init {

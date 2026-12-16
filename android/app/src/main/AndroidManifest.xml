@@ -67,6 +67,19 @@
                 android:value="true" />
         </service>
 
+        <!-- AdMob App ID, set in app/build.gradle.kts. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+        <!-- Analytics only counts how the app is used: it is not used for ad personalisation
+             and does not collect the advertising ID (AdMob still does, for ads). -->
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

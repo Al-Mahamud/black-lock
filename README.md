@@ -87,6 +87,28 @@ or tapping the tile again. Touches in the first 0.6 s after locking are ignored.
 
 Limits: Home and the notification shade can't be blocked by a normal app; Back is swallowed.
 
+## Ads and analytics
+
+- **Ads (AdMob):** one banner at the bottom of the home screen. There are never ads on the black cover and no full-screen ads. Users in the EU, UK and similar regions get Google's consent form first, and a **Privacy settings** link on the home screen to change their choice.
+- **Analytics (Firebase):** counts how the app is used. These events are logged:
+
+  | Event | When | Parameters |
+  | --- | --- | --- |
+  | `lock` | The cover goes up | `source`: `button`, `delayed` or `tile` |
+  | `unlock` | The cover comes down | `method`: `v_shape`, `custom_shape`, `power`, `notification`, `tile` or `app`; `locked_seconds` |
+  | `lock_cancelled` | A delayed lock is cancelled before it starts | `source` |
+  | `shape_saved` / `shape_reset` | The unlock shape is changed | none |
+
+  Analytics doesn't collect the advertising ID and isn't used for ad personalisation.
+
+**Setup:**
+
+1. **Firebase:** in the Firebase console, open the project, then **Project settings → Your apps → Android app** with package `com.blacklock.black_lock`. Download `google-services.json` into `android/app/`. It is git-ignored. Without it the app still builds, with Analytics off.
+2. **AdMob:** replace Google's test IDs with your own:
+   - the **App ID** (`ca-app-pub-…~…`): `manifestPlaceholders["admobAppId"]` in `android/app/build.gradle.kts`
+   - the **banner ad unit ID** (`ca-app-pub-…/…`): `_realBanner` in `lib/ads.dart`. Debug builds always show test ads.
+3. **Consent form:** in AdMob, open **Privacy & messaging** and publish a GDPR message for the app.
+
 ## Build and test
 
 ```bash
