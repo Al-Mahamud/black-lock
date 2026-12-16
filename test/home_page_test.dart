@@ -25,6 +25,7 @@ void main() {
         'canDrawOverlays' => allowed,
         'canAddTile' => true,
         'addTile' => 'added',
+        'getUnlockShape' => null,
         _ => null,
       };
     });

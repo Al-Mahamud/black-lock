@@ -1,28 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import 'lock_channel.dart';
 import 'lock_orb.dart';
+import 'shape_pages.dart';
 import 'theme.dart';
 
 void main() => runApp(const BlackLockApp());
-
-/// Talks to the Android side (android/app/src/main/kotlin/.../MainActivity.kt),
-/// which owns the black cover, its service and the Quick Settings tile.
-class LockChannel {
-  static const _channel = MethodChannel('black_lock');
-
-  static Future<bool> canDrawOverlays() async =>
-      await _channel.invokeMethod<bool>('canDrawOverlays') ?? false;
-  static Future<void> openOverlaySettings() =>
-      _channel.invokeMethod('openOverlaySettings');
-  static Future<void> lock({Duration delay = Duration.zero}) =>
-      _channel.invokeMethod('lock', {'delayMs': delay.inMilliseconds});
-  static Future<void> unlock() => _channel.invokeMethod('unlock');
-  static Future<bool> canAddTile() async =>
-      await _channel.invokeMethod<bool>('canAddTile') ?? false;
-  static Future<String> addTile() async =>
-      await _channel.invokeMethod<String>('addTile') ?? 'error';
-}
 
 class BlackLockApp extends StatelessWidget {
   const BlackLockApp({super.key});
@@ -51,6 +34,7 @@ class _HomePageState extends State<HomePage>
 
   bool? _allowed; // null while checking
   bool _canAddTile = false;
+  List<double>? _shape; // null: the default V
 
   /// Drains from 1 to 0 during "Lock in 5 seconds". Kept running even with
   /// reduced motion, because the seconds are information, not decoration.
@@ -89,10 +73,12 @@ class _HomePageState extends State<HomePage>
   Future<void> _refresh() async {
     final allowed = await LockChannel.canDrawOverlays();
     final canAddTile = await LockChannel.canAddTile();
+    final shape = await LockChannel.getUnlockShape();
     if (mounted) {
       setState(() {
         _allowed = allowed;
         _canAddTile = canAddTile;
+        _shape = shape;
       });
     }
   }
@@ -125,6 +111,13 @@ class _HomePageState extends State<HomePage>
       _countdown.stop();
       _countdown.value = 1;
     });
+  }
+
+  Future<void> _openShape() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => ShapePage(shape: _shape)));
+    _refresh();
   }
 
   Future<void> _addTile() async {
@@ -204,6 +197,8 @@ class _HomePageState extends State<HomePage>
               const Spacer(),
               const SizedBox(height: 32),
               _Footer(
+                shape: _shape,
+                onOpenShape: _openShape,
                 showTile: allowed,
                 canAddTile: _canAddTile,
                 onAddTile: _addTile,
@@ -338,11 +333,15 @@ class _CountdownHint extends StatelessWidget {
 
 class _Footer extends StatelessWidget {
   const _Footer({
+    required this.shape,
+    required this.onOpenShape,
     required this.showTile,
     required this.canAddTile,
     required this.onAddTile,
   });
 
+  final List<double>? shape;
+  final VoidCallback onOpenShape;
   final bool showTile;
   final bool canAddTile;
   final VoidCallback onAddTile;
@@ -352,10 +351,12 @@ class _Footer extends StatelessWidget {
     const hint = TextStyle(fontSize: 12.5, color: BL.muted, height: 1.5);
     return Column(
       children: [
+        _ShapeRow(shape: shape, onTap: onOpenShape),
+        const SizedBox(height: 12),
         const SizedBox(
           width: 290,
           child: Text(
-            'To unlock: draw a V on the screen, press power, '
+            'To unlock: draw your shape, press power, '
             'or tap Unlock in the notification.',
             textAlign: TextAlign.center,
             style: hint,
@@ -381,6 +382,77 @@ class _Footer extends StatelessWidget {
             ),
         ],
       ],
+    );
+  }
+}
+
+/// "Unlock shape" row: a small picture of the current shape; opens [ShapePage].
+class _ShapeRow extends StatelessWidget {
+  const _ShapeRow({required this.shape, required this.onTap});
+
+  final List<double>? shape;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: BL.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F1420),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ShapePreview(
+                  points: shape ?? defaultV,
+                  strokeWidth: 2.4,
+                  showEnds: false,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Unlock shape',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      shape == null ? 'V (default)' : 'Your own shape',
+                      style: const TextStyle(fontSize: 12.5, color: BL.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const Text(
+                'View',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: BL.accentHi,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

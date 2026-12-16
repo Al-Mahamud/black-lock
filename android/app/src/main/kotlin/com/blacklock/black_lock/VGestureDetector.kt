@@ -6,7 +6,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Decides whether a one-finger gesture is a deliberately drawn "V" (the unlock gesture).
+ * Decides whether a one-finger gesture is a deliberately drawn "V": the default unlock gesture,
+ * used until the user saves their own shape (see [ShapeUnlockDetector]).
  *
  * The lowest point of the stroke is the V's tip. The gesture counts when, from finger down to finger up:
  *  - only one finger touched the screen, and it took no longer than [maxDurationMs],
@@ -24,20 +25,20 @@ class VGestureDetector(
     var minArmPx: Float,
     private val maxDurationMs: Long = 1500,
     private val minStraightness: Float = 0.8f,
-) {
+) : UnlockGesture {
     private var tracking = false
     private var startTime = 0L
     private val xs = ArrayList<Float>()
     private val ys = ArrayList<Float>()
 
-    fun down(x: Float, y: Float, time: Long) {
+    override fun down(x: Float, y: Float, time: Long) {
         tracking = true
         startTime = time
         xs.clear(); ys.clear()
         add(x, y)
     }
 
-    fun move(x: Float, y: Float, time: Long) {
+    override fun move(x: Float, y: Float, time: Long) {
         if (!tracking) return
         if (time - startTime > maxDurationMs) {
             tracking = false
@@ -46,17 +47,16 @@ class VGestureDetector(
         add(x, y)
     }
 
-    /** A second finger landed: this gesture can no longer unlock. */
-    fun extraPointer() {
+    override fun extraPointer() {
         tracking = false
     }
 
-    fun cancel() {
+    override fun cancel() {
         tracking = false
     }
 
     /** Returns true when the gesture that just ended is a V. */
-    fun up(x: Float, y: Float, time: Long): Boolean {
+    override fun up(x: Float, y: Float, time: Long): Boolean {
         move(x, y, time)
         if (!tracking) return false
         tracking = false

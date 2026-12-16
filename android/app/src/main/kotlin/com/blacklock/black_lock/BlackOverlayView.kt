@@ -12,13 +12,16 @@ import kotlin.math.min
 
 /**
  * The pure-black cover. It swallows every touch and the Back key, and calls [onUnlock]
- * when [VGestureDetector] sees a V drawn with one finger.
+ * when the user draws their unlock shape: their own saved shape ([ShapeUnlockDetector]),
+ * or a V ([VGestureDetector]) until they save one.
  */
 @SuppressLint("ViewConstructor")
 class BlackOverlayView(context: Context, private val onUnlock: () -> Unit) : View(context) {
 
     private val density = resources.displayMetrics.density
-    private val detector = VGestureDetector(minArmPx = 70 * density)
+    private val detector: UnlockGesture =
+        ShapeStore.load(context)?.let { ShapeUnlockDetector(it, density) }
+            ?: VGestureDetector(minArmPx = 70 * density)
     private val shownAt = SystemClock.uptimeMillis()
 
     init {
@@ -31,7 +34,7 @@ class BlackOverlayView(context: Context, private val onUnlock: () -> Unit) : Vie
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         // Each arm of the V rises at least 70dp, or 15% of the short side of the screen, whichever is longer.
-        detector.minArmPx = max(70 * density, 0.15f * min(w, h))
+        (detector as? VGestureDetector)?.minArmPx = max(70 * density, 0.15f * min(w, h))
     }
 
     @SuppressLint("ClickableViewAccessibility")

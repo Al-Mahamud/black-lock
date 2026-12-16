@@ -4,7 +4,7 @@
 
 Android app (Flutter UI + native Kotlin lock) that turns the screen pure black and ignores
 touches, while whatever is underneath (video, music, navigation) keeps running.
-Draw a **V** on the screen with one finger to unlock.
+To unlock, draw your **unlock shape** with one finger: a **V** by default, or any one-stroke shape you set in the app.
 
 ## Screenshots
 
@@ -18,6 +18,16 @@ Draw a **V** on the screen with one finger to unlock.
     <td align="center">Ready to lock</td>
     <td align="center">5 s countdown</td>
     <td align="center">One-time setup</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="tool/screenshots/4-unlock-shape.png" width="200" alt="Your unlock shape page showing a saved Z, with Redraw, Reset to V and Done"></td>
+    <td align="center"><img src="tool/screenshots/5-draw-again.png" width="200" alt="Step 2 of 2: drawing the Z again, with a Matches badge and Save button"></td>
+    <td></td>
+  </tr>
+  <tr>
+    <td align="center">Your unlock shape</td>
+    <td align="center">Setting a new shape</td>
+    <td></td>
   </tr>
 </table>
 
@@ -43,20 +53,33 @@ First time only: open Black Lock and tap **Open settings** to turn on "Display o
 
 **To unlock:**
 
-- **Draw a V** on the screen with one finger: down to a point, then back up on the other side (either direction, within 1.5 s).
+- **Draw your unlock shape** on the screen with one finger. Until you set your own, that's a **V**: down to a point, then back up on the other side (either direction, within 1.5 s).
 - Tap **Unlock** on the Black Lock notification, or tap the tile again.
 - Press **Power**. This turns the screen off and ends the lock, and YouTube will usually pause because the screen is off.
+
+## Set your own unlock shape
+
+1. On the home screen, tap **Unlock shape** to see your current shape.
+2. Tap **Draw your own** (or **Redraw**) and draw the shape you want with one finger, in one stroke. Tap **Next**.
+3. Draw it again to confirm. When it says **Matches**, tap **Save**.
+
+On the black screen, draw it the same way: **size and position don't matter, but the direction does** (a ring marks where it starts). You get 4 s. Taps, tiny scribbles and short straight lines can't be saved, because they are too easy to trigger by accident.
+
+**Reset to V** goes back to the default. Forgot your shape? Press **Power** or tap **Unlock** in the notification: those always work.
 
 ## How it works
 
 | Part | File |
 | --- | --- |
-| Flutter screen (minimal, one page: lock orb, setup prompt, 5 s countdown with Cancel, unlock hint, Add tile button) | `lib/main.dart` |
+| Flutter home screen (lock orb, setup prompt, 5 s countdown with Cancel, Unlock shape row, unlock hint, Add tile button) | `lib/main.dart` |
+| Unlock shape pages (view the shape; draw it, then draw it again to confirm) | `lib/shape_pages.dart` |
+| Calls to the Android side (method channel `black_lock`) | `lib/lock_channel.dart` |
 | Lock orb (thin ring, draining countdown ring) and the logo glyph drawn as vectors | `lib/lock_orb.dart` |
 | Colours (pure black, one blue accent), Sora heading font, button styles | `lib/theme.dart`, `assets/fonts/` (SIL OFL) |
-| Method channel `black_lock` | `android/app/src/main/kotlin/com/blacklock/black_lock/MainActivity.kt` |
+| Method channel `black_lock` (lock, tile, unlock shape: check, compare, save, reset) | `android/app/src/main/kotlin/com/blacklock/black_lock/MainActivity.kt` |
 | Black cover (overlay window) held by a foreground service | `LockService.kt`, `BlackOverlayView.kt` |
-| Unlock rule: a V (one finger, ≤ 1.5 s, two slanted, fairly straight arms on opposite sides of the lowest point, each rising ≥ max(70dp, 15% of short side)) | `VGestureDetector.kt` |
+| Default unlock rule: a V (one finger, ≤ 1.5 s, two slanted, fairly straight arms on opposite sides of the lowest point, each rising ≥ max(70dp, 15% of short side)) | `VGestureDetector.kt` |
+| Own unlock shape: stroke resampled to 64 points, centred and scaled (longer side 1), compared point by point in drawing order; matches at an average distance ≤ 0.2. One finger, ≤ 4 s, ≥ 60dp. Saving needs ≥ 100dp, ≥ 250dp of path, and not a straight line | `UnlockShape.kt`, `UnlockGesture.kt` (`ShapeUnlockDetector`), `ShapeStore.kt` (saved in SharedPreferences) |
 | Quick Settings tile (+ invisible starter activity) | `LockTileService.kt`, `StartLockActivity.kt` |
 
 Other ways out: power button (screen off ends the lock), the notification's Unlock button,
@@ -69,7 +92,7 @@ Limits: Home and the notification shade can't be blocked by a normal app; Back i
 ```bash
 export PATH="$HOME/development/flutter/bin:$PATH" JAVA_HOME=$HOME/.jdks/jdk-17 ANDROID_HOME=$HOME/Android/Sdk
 flutter test                                    # Flutter screen
-(cd android && ./gradlew :app:testDebugUnitTest) # V unlock rule
+(cd android && ./gradlew :app:testDebugUnitTest) # V rule and shape matching
 flutter build apk --release --split-per-abi      # build/app/outputs/flutter-apk/
 FLUTTER_ROOT=$HOME/development/flutter flutter test tool/screenshots_test.dart --update-goldens  # real screenshots → tool/screenshots/
 ```

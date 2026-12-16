@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 /** Hosts the Flutter screen and answers its calls on the "black_lock" channel. */
@@ -50,9 +51,48 @@ class MainActivity : FlutterActivity() {
                 }
                 "canAddTile" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
                 "addTile" -> requestAddTile(result)
+                "getUnlockShape" -> result.success(ShapeStore.load(this)?.map { it.toDouble() })
+                "checkShape" -> {
+                    val (xs, ys) = stroke(call, "points")
+                    result.success(problemName(UnlockShape.problem(xs, ys)))
+                }
+                "shapesMatch" -> {
+                    val (xsA, ysA) = stroke(call, "a")
+                    val (xsB, ysB) = stroke(call, "b")
+                    result.success(UnlockShape.sameShape(xsA, ysA, xsB, ysB))
+                }
+                "saveUnlockShape" -> {
+                    val (xs, ys) = stroke(call, "points")
+                    val problem = UnlockShape.problem(xs, ys)
+                    if (problem != null) {
+                        result.error("bad_shape", problemName(problem), null)
+                    } else {
+                        val shape = UnlockShape.normalize(xs, ys)
+                        ShapeStore.save(this, shape)
+                        result.success(shape.map { it.toDouble() })
+                    }
+                }
+                "resetUnlockShape" -> {
+                    ShapeStore.clear(this)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** A stroke sent from Flutter as a flat list x0, y0, x1, y1, … in dp. */
+    private fun stroke(call: MethodCall, key: String): Pair<FloatArray, FloatArray> {
+        val flat = call.argument<List<Number>>(key).orEmpty()
+        val n = flat.size / 2
+        return FloatArray(n) { flat[2 * it].toFloat() } to FloatArray(n) { flat[2 * it + 1].toFloat() }
+    }
+
+    private fun problemName(problem: UnlockShape.Problem?) = when (problem) {
+        null -> "ok"
+        UnlockShape.Problem.TOO_SMALL -> "too_small"
+        UnlockShape.Problem.TOO_SHORT -> "too_short"
+        UnlockShape.Problem.TOO_STRAIGHT -> "too_straight"
     }
 
     private fun requestAddTile(result: MethodChannel.Result) {

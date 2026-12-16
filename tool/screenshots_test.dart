@@ -3,6 +3,9 @@
 import 'dart:io';
 
 import 'package:black_lock/main.dart';
+import 'package:black_lock/shape_pages.dart';
+import 'package:black_lock/theme.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -51,6 +54,8 @@ void main() {
           (call) async => switch (call.method) {
             'canDrawOverlays' => allowed,
             'canAddTile' => true,
+            'checkShape' => 'ok',
+            'shapesMatch' => true,
             _ => null,
           },
         );
@@ -88,6 +93,63 @@ void main() {
     await expectLater(
       find.byType(BlackLockApp),
       matchesGoldenFile('screenshots/3-delay.png'),
+    );
+  });
+
+  // A Z, as the Android side saves it: centred on 0,0, longer side 1.
+  const zShape = <double>[-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5];
+
+  testWidgets('4 unlock shape', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: BL.theme(),
+        home: const ShapePage(shape: zShape),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screenshots/4-unlock-shape.png'),
+    );
+  });
+
+  testWidgets('5 draw it again', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: BL.theme(),
+        home: const DrawShapePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> drawZ(Offset shift) async {
+      final pad = tester.getRect(find.byKey(const Key('shape-pad')));
+      final corners = [
+        pad.topLeft + const Offset(70, 70),
+        pad.topRight + const Offset(-70, 70),
+        pad.bottomLeft + const Offset(70, -70),
+        pad.bottomRight + const Offset(-70, -70),
+      ];
+      final g = await tester.startGesture(corners.first + shift);
+      for (var s = 0; s < 3; s++) {
+        for (var i = 1; i <= 12; i++) {
+          await g.moveTo(
+            Offset.lerp(corners[s], corners[s + 1], i / 12)! + shift,
+          );
+        }
+      }
+      await g.up();
+      await tester.pumpAndSettle();
+    }
+
+    await drawZ(Offset.zero);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await drawZ(const Offset(14, 22));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screenshots/5-draw-again.png'),
     );
   });
 }

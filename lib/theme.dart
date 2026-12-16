@@ -14,6 +14,9 @@ abstract final class BL {
   static const amber = Color(0xFFFBBF24);
   static const hairline = Color(0x24FFFFFF);
 
+  /// Fill of the lock button and the drawing pad, a step up from pure black.
+  static const pad = Color(0xFF0A0B0E);
+
   /// Sora is a variable font: the weight goes through the 'wght' axis as well.
   static TextStyle display(
     double size,

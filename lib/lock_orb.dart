@@ -118,7 +118,7 @@ class _RingPainter extends CustomPainter {
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawCircle(c, r, Paint()..color = const Color(0xFF0A0B0E));
+    canvas.drawCircle(c, r, Paint()..color = BL.pad);
 
     switch (mode) {
       case OrbMode.setup:
