@@ -95,6 +95,10 @@ class LockService : Service() {
                 if (!Settings.canDrawOverlays(this)) {
                     Toast.makeText(this, R.string.need_permission, Toast.LENGTH_LONG).show()
                     unlock(method = null)
+                } else if (overlay == null && state == State.IDLE && !Plan.canLock(this)) {
+                    // The app and the tile check first; this is the backstop.
+                    Toast.makeText(this, R.string.free_time_used_up, Toast.LENGTH_LONG).show()
+                    unlock(method = null)
                 } else if (overlay == null) {
                     handler.removeCallbacks(showOverlayRunnable)
                     if (delayMs > 0) {
@@ -150,6 +154,7 @@ class LockService : Service() {
         registerScreenOff()
         setState(State.LOCKED)
         lockedAt = SystemClock.elapsedRealtime()
+        Plan.lockStarted(this)
         Analytics.log(this, "lock", "source" to lockSource)
         notify(buildNotification(pending = false))
     }
@@ -196,6 +201,7 @@ class LockService : Service() {
 
     /** [method] says how, for analytics; null when the lock failed to start, which isn't logged. */
     fun unlock(method: String?) {
+        if (state == State.LOCKED) Plan.lockEnded(this, SystemClock.elapsedRealtime() - lockedAt)
         if (method != null) {
             when (state) {
                 State.LOCKED -> Analytics.log(

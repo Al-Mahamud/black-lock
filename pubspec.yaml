@@ -12,6 +12,8 @@ dependencies:
   flutter:
     sdk: flutter
   google_mobile_ads: ^9.3.0
+  in_app_purchase: ^3.3.2
+  in_app_purchase_android: ^0.5.5
 
 dev_dependencies:
   flutter_test:

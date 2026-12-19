@@ -18,8 +18,22 @@ import io.flutter.plugin.common.MethodChannel
 /** Hosts the Flutter screen and answers its calls on the "black_lock" channel. */
 class MainActivity : FlutterActivity() {
 
+    companion object {
+        /** Set by the tile when the free time is used up: Flutter then opens the Premium screen. */
+        const val EXTRA_OPEN_PREMIUM = "openPremium"
+    }
+
+    private var openPremium = false
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openPremium = openPremium || intent.getBooleanExtra(EXTRA_OPEN_PREMIUM, false)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openPremium = intent.getBooleanExtra(EXTRA_OPEN_PREMIUM, false)
         // Only so the "Screen is locked / Unlock" notification shows; the lock works without it.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             savedInstanceState == null &&
@@ -42,8 +56,34 @@ class MainActivity : FlutterActivity() {
                 }
                 "lock" -> {
                     val delayMs = (call.argument<Number>("delayMs") ?: 0).toLong()
-                    LockService.lock(this, delayMs, source = if (delayMs > 0) "delayed" else "button")
+                    val source = if (delayMs > 0) "delayed" else "button"
+                    if (Plan.canLock(this)) {
+                        LockService.lock(this, delayMs, source)
+                        result.success("ok")
+                    } else {
+                        Analytics.log(this, "quota_used_up", "source" to source)
+                        result.success("no_time")
+                    }
+                }
+                "getQuota" -> {
+                    val now = System.currentTimeMillis()
+                    val quota = Plan.quota(this)
+                    result.success(
+                        mapOf(
+                            "limitMs" to Quota.LIMIT_MS,
+                            "remainingMs" to quota.remainingMs(now),
+                            "periodEndMs" to quota.periodEnd(now),
+                        ),
+                    )
+                }
+                "isPremium" -> result.success(Plan.isPremium(this))
+                "setPremium" -> {
+                    Plan.setPremium(this, call.argument<Boolean>("premium") == true)
                     result.success(null)
+                }
+                "takeOpenPremium" -> {
+                    result.success(openPremium)
+                    openPremium = false
                 }
                 "unlock" -> {
                     LockService.unlock("app")

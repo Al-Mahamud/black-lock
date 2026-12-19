@@ -1,4 +1,5 @@
 import 'package:black_lock/main.dart';
+import 'package:black_lock/premium.dart';
 import 'package:black_lock/shape_pages.dart';
 import 'package:black_lock/theme.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +24,8 @@ void main() {
     binding.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     calls = [];
+    Premium.active.value =
+        true; // custom shapes are Premium; free users are tested at the end
     storedShape = null;
     checkResult = 'ok';
     matchResult = true;
@@ -38,6 +41,7 @@ void main() {
         'shapesMatch' => matchResult,
         'saveUnlockShape' => storedShape = savedShape,
         'resetUnlockShape' => storedShape = null,
+        'setPremium' => null,
         _ => null,
       };
     });
@@ -173,5 +177,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls.last.method, 'resetUnlockShape');
     expect(find.text('Draw your own'), findsOneWidget);
+  });
+
+  testWidgets('free users see the V even with a shape saved', (tester) async {
+    Premium.active.value = false;
+    storedShape = savedShape;
+    await tester.pumpWidget(const BlackLockApp());
+    await tester.pumpAndSettle();
+    expect(find.text('V (default)'), findsOneWidget);
+  });
+
+  testWidgets('a free user drawing their own shape goes to Premium first', (
+    tester,
+  ) async {
+    Premium.active.value = false;
+    await tester.pumpWidget(app(const ShapePage(shape: null)));
+    await tester.tap(find.text('Draw your own'));
+    await tester.pumpAndSettle();
+    expect(find.text('Black Lock Premium'), findsOneWidget);
+    expect(
+      find.text('Your own unlock shape comes with Premium.'),
+      findsOneWidget,
+    );
+
+    // Debug builds pretend to buy, since there is no Google Play here.
+    await tester.ensureVisible(find.text('Get Premium'));
+    await tester.tap(find.text('Get Premium'));
+    await tester.pumpAndSettle();
+    expect(calls.last.method, 'setPremium');
+    expect(find.text('You have Premium. Thank you!'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Done'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Draw your unlock shape'), findsOneWidget);
   });
 }

@@ -6,14 +6,22 @@ import 'ads.dart';
 import 'analytics.dart';
 import 'lock_channel.dart';
 import 'lock_orb.dart';
+import 'premium.dart';
+import 'premium_page.dart';
 import 'shape_pages.dart';
 import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  unawaited(Analytics.init());
   runApp(const BlackLockApp());
-  Ads.init(); // may show Google's consent form first (EU, UK, …)
+  unawaited(_start());
+}
+
+Future<void> _start() async {
+  await Analytics.init();
+  await Premium.init(); // the saved answer; Google Play is asked in the background
+  // No ads (and no ad consent form) for Premium users.
+  if (!Premium.active.value) Ads.init();
 }
 
 class BlackLockApp extends StatelessWidget {
@@ -43,7 +51,9 @@ class _HomePageState extends State<HomePage>
 
   bool? _allowed; // null while checking
   bool _canAddTile = false;
-  List<double>? _shape; // null: the default V
+  List<double>?
+  _shape; // null: the default V (also for free users with a shape saved)
+  FreeTime? _freeTime;
 
   /// Drains from 1 to 0 during "Lock in 5 seconds". Kept running even with
   /// reduced motion, because the seconds are information, not decoration.
@@ -58,6 +68,7 @@ class _HomePageState extends State<HomePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    Premium.active.addListener(_refresh);
     _countdown.addStatusListener((status) {
       if (status == AnimationStatus.dismissed) {
         setState(() => _countdown.value = 1);
@@ -69,6 +80,7 @@ class _HomePageState extends State<HomePage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Premium.active.removeListener(_refresh);
     _countdown.dispose();
     super.dispose();
   }
@@ -83,13 +95,34 @@ class _HomePageState extends State<HomePage>
     final allowed = await LockChannel.canDrawOverlays();
     final canAddTile = await LockChannel.canAddTile();
     final shape = await LockChannel.getUnlockShape();
-    if (mounted) {
-      setState(() {
-        _allowed = allowed;
-        _canAddTile = canAddTile;
-        _shape = shape;
-      });
-    }
+    final freeTime = await LockChannel.getQuota();
+    final openPremium = await LockChannel.takeOpenPremium();
+    if (!mounted) return;
+    setState(() {
+      _allowed = allowed;
+      _canAddTile = canAddTile;
+      _shape = Premium.active.value ? shape : null;
+      _freeTime = freeTime;
+    });
+    if (openPremium) _openPremium(PremiumReason.noTime);
+  }
+
+  Future<void> _openPremium([PremiumReason reason = PremiumReason.home]) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PremiumPage(reason: reason, renews: _freeTime?.periodEnd),
+      ),
+    );
+    _refresh();
+  }
+
+  /// Locks now or after [delay]. False when a free user has no time left
+  /// (the Premium screen opens instead).
+  Future<bool> _lock({Duration delay = Duration.zero}) async {
+    if (await LockChannel.lock(delay: delay) == 'ok') return true;
+    if (mounted) await _openPremium(PremiumReason.noTime);
+    return false;
   }
 
   bool get _counting => _countdown.isAnimating;
@@ -110,7 +143,7 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> _lockLater() async {
-    await LockChannel.lock(delay: _delay);
+    if (!await _lock(delay: _delay)) return;
     _countdown.reverse(from: 1); // the AnimatedBuilder redraws the orb
   }
 
@@ -178,11 +211,7 @@ class _HomePageState extends State<HomePage>
               _TopBar(ready: allowed),
               const Spacer(),
               const SizedBox(height: 32),
-              LockOrb(
-                mode: mode,
-                countdown: _countdown,
-                onTap: () => LockChannel.lock(),
-              ),
+              LockOrb(mode: mode, countdown: _countdown, onTap: _lock),
               const SizedBox(height: 22),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
@@ -207,6 +236,8 @@ class _HomePageState extends State<HomePage>
               const Spacer(),
               const SizedBox(height: 32),
               _Footer(
+                freeTime: Premium.active.value ? null : _freeTime,
+                onOpenPremium: _openPremium,
                 shape: _shape,
                 onOpenShape: _openShape,
                 showTile: allowed,
@@ -343,6 +374,8 @@ class _CountdownHint extends StatelessWidget {
 
 class _Footer extends StatelessWidget {
   const _Footer({
+    required this.freeTime,
+    required this.onOpenPremium,
     required this.shape,
     required this.onOpenShape,
     required this.showTile,
@@ -350,6 +383,8 @@ class _Footer extends StatelessWidget {
     required this.onAddTile,
   });
 
+  final FreeTime? freeTime; // null for Premium users
+  final VoidCallback onOpenPremium;
   final List<double>? shape;
   final VoidCallback onOpenShape;
   final bool showTile;
@@ -361,6 +396,10 @@ class _Footer extends StatelessWidget {
     const hint = TextStyle(fontSize: 12.5, color: BL.muted, height: 1.5);
     return Column(
       children: [
+        if (freeTime case final time?) ...[
+          _FreeTimeRow(time: time, onTap: onOpenPremium),
+          const SizedBox(height: 10),
+        ],
         _ShapeRow(shape: shape, onTap: onOpenShape),
         const SizedBox(height: 12),
         const SizedBox(
@@ -413,6 +452,69 @@ class _ShapeRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  Widget build(BuildContext context) => _Row(
+    onTap: onTap,
+    leading: ShapePreview(
+      points: shape ?? defaultV,
+      strokeWidth: 2.4,
+      showEnds: false,
+    ),
+    title: 'Unlock shape',
+    subtitle: shape == null ? 'V (default)' : 'Your own shape',
+    action: 'View',
+  );
+}
+
+/// Free users: how much black-screen time is left, and the way to Premium.
+class _FreeTimeRow extends StatelessWidget {
+  const _FreeTimeRow({required this.time, required this.onTap});
+
+  final FreeTime time;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = time.remaining;
+    final low = left < const Duration(hours: 1);
+    final end = time.periodEnd;
+    return _Row(
+      onTap: onTap,
+      leading: Icon(
+        Icons.hourglass_bottom_rounded,
+        size: 22,
+        color: low ? BL.amber : BL.accentHi,
+      ),
+      title: left == Duration.zero
+          ? 'No free time left'
+          : '${hoursMinutes(left)} left',
+      titleColor: low ? BL.amber : null,
+      subtitle: end == null
+          ? 'Free: ${time.limit.inHours} h every 30 days'
+          : 'Free · renews ${shortDate(end)}',
+      action: 'Go Premium',
+    );
+  }
+}
+
+/// A tappable row with a hairline border: a 44px picture, two lines of text, an action.
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.onTap,
+    required this.leading,
+    required this.title,
+    this.titleColor,
+    required this.subtitle,
+    required this.action,
+  });
+
+  final VoidCallback onTap;
+  final Widget leading;
+  final String title;
+  final Color? titleColor;
+  final String subtitle;
+  final String action;
+
+  @override
   Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
@@ -434,35 +536,33 @@ class _ShapeRow extends StatelessWidget {
                   color: const Color(0xFF0F1420),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: ShapePreview(
-                  points: shape ?? defaultV,
-                  strokeWidth: 2.4,
-                  showEnds: false,
-                ),
+                child: leading,
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Unlock shape',
+                    Text(
+                      title,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
+                        color: titleColor,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      shape == null ? 'V (default)' : 'Your own shape',
+                      subtitle,
                       style: const TextStyle(fontSize: 12.5, color: BL.muted),
                     ),
                   ],
                 ),
               ),
-              const Text(
-                'View',
-                style: TextStyle(
+              const SizedBox(width: 8),
+              Text(
+                action,
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: BL.accentHi,

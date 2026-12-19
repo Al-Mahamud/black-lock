@@ -1,11 +1,15 @@
 import 'package:black_lock/main.dart';
+import 'package:black_lock/premium.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('black_lock');
   late bool allowed;
+  late String lockResult;
+  late Map<String, Object>? quota;
   late List<MethodCall> calls;
 
   setUp(() {
@@ -16,6 +20,9 @@ void main() {
     binding.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     allowed = false;
+    lockResult = 'ok';
+    quota = null;
+    Premium.active.value = false;
     calls = [];
     binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
       call,
@@ -26,6 +33,9 @@ void main() {
         'canAddTile' => true,
         'addTile' => 'added',
         'getUnlockShape' => null,
+        'lock' => lockResult,
+        'getQuota' => quota,
+        'takeOpenPremium' => false,
         _ => null,
       };
     });
@@ -103,5 +113,56 @@ void main() {
     await tester.tap(find.text('Add Quick Settings tile'));
     await tester.pumpAndSettle();
     expect(find.text('Tile added to Quick Settings'), findsOneWidget);
+  });
+
+  testWidgets('free users see their hours left', (tester) async {
+    allowed = true;
+    await tester.pumpWidget(const BlackLockApp());
+    await tester.pumpAndSettle();
+    expect(find.text('30 h left'), findsOneWidget);
+    expect(find.text('Free: 30 h every 30 days'), findsOneWidget);
+
+    quota = {
+      'limitMs': 30 * 3600000,
+      'remainingMs': 12 * 3600000 + 20 * 60000,
+      'periodEndMs': DateTime(2027, 1, 18).millisecondsSinceEpoch,
+    };
+    await tester.pumpWidget(const BlackLockApp(key: ValueKey(2)));
+    await tester.pumpAndSettle();
+    expect(find.text('12 h 20 min left'), findsOneWidget);
+    expect(find.text('Free · renews 18 Jan'), findsOneWidget);
+  });
+
+  testWidgets('Premium users see no free-time row', (tester) async {
+    allowed = true;
+    Premium.active.value = true;
+    await tester.pumpWidget(const BlackLockApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Go Premium'), findsNothing);
+  });
+
+  testWidgets('with no time left, Lock opens Premium instead', (tester) async {
+    allowed = true;
+    lockResult = 'no_time';
+    quota = {
+      'limitMs': 30 * 3600000,
+      'remainingMs': 0,
+      'periodEndMs': DateTime(2027, 1, 18).millisecondsSinceEpoch,
+    };
+    await tester.pumpWidget(const BlackLockApp());
+    await tester.pumpAndSettle();
+    expect(find.text('No free time left'), findsOneWidget);
+
+    await tester.tap(find.text('Lock in 5 seconds'));
+    await tester.pumpAndSettle();
+    expect(find.text('Black Lock Premium'), findsOneWidget);
+    expect(
+      find.text(
+        'Your 30 free hours are used up. They come back on 18 Jan. '
+        'Premium has no limit.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Open your video or music app now'), findsNothing);
   });
 }

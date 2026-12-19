@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import 'analytics.dart';
 import 'lock_channel.dart';
+import 'premium.dart';
+import 'premium_page.dart';
 import 'theme.dart';
 
 /// The default unlock shape, a V, in the same form as a saved shape.
@@ -127,8 +129,11 @@ class _StrokePainter extends CustomPainter {
 }
 
 /// Back arrow and page title, shared by the shape pages.
-class _TopBar extends StatelessWidget {
-  const _TopBar();
+/// Back button and a title, at the top of the inner pages.
+class BackTopBar extends StatelessWidget {
+  const BackTopBar({super.key, required this.title});
+
+  final String title;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -142,7 +147,7 @@ class _TopBar extends StatelessWidget {
           color: BL.ink,
         ),
         const SizedBox(width: 2),
-        Text('Unlock shape', style: BL.display(17, FontWeight.w600)),
+        Text(title, style: BL.display(17, FontWeight.w600)),
       ],
     ),
   );
@@ -206,6 +211,14 @@ class _ShapePageState extends State<ShapePage> {
   bool get _custom => _shape != null;
 
   Future<void> _redraw() async {
+    if (!Premium.active.value) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const PremiumPage(reason: PremiumReason.shape),
+        ),
+      );
+      if (!mounted || !Premium.active.value) return;
+    }
     final saved = await Navigator.of(context).push<List<double>>(
       MaterialPageRoute(builder: (_) => const DrawShapePage()),
     );
@@ -229,7 +242,7 @@ class _ShapePageState extends State<ShapePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _TopBar(),
+              const BackTopBar(title: 'Unlock shape'),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(left: 12),
@@ -264,9 +277,29 @@ class _ShapePageState extends State<ShapePage> {
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton(
-                              onPressed: _redraw,
-                              child: Text(_custom ? 'Redraw' : 'Draw your own'),
+                            child: ValueListenableBuilder(
+                              valueListenable: Premium.active,
+                              builder: (context, premium, _) => OutlinedButton(
+                                onPressed: _redraw,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (!premium) ...[
+                                      const Icon(
+                                        Icons.lock_outline_rounded,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 6),
+                                    ],
+                                    Flexible(
+                                      child: Text(
+                                        _custom ? 'Redraw' : 'Draw your own',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -431,7 +464,7 @@ class _DrawShapePageState extends State<DrawShapePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _TopBar(),
+              const BackTopBar(title: 'Unlock shape'),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(left: 12),

@@ -10,4 +10,5 @@
     <string name="cancel">Cancel</string>
     <string name="need_permission">Open Black Lock and allow \"Display over other apps\" first</string>
     <string name="lock_failed">Could not cover the screen</string>
+    <string name="free_time_used_up">Your 30 free hours are used up. Open Black Lock to get Premium.</string>
 </resources>

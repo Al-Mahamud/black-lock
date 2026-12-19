@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-/// AdMob: one banner at the bottom of the home screen, nowhere else.
+import 'premium.dart';
+
+/// AdMob: one banner at the bottom of the home screen, nowhere else, and only for free users.
 /// Never on the black cover, and no full-screen ads.
 ///
 /// The App ID lives in android/app/build.gradle.kts (manifestPlaceholders).
@@ -76,6 +78,21 @@ class _HomeBannerState extends State<HomeBanner> {
   void initState() {
     super.initState();
     Ads.ready.addListener(_load);
+    Premium.active.addListener(_onPremium);
+  }
+
+  /// Bought Premium: the banner goes away at once.
+  void _onPremium() {
+    if (!Premium.active.value) {
+      _load();
+      return;
+    }
+    _ad?.dispose();
+    _width = null;
+    setState(() {
+      _ad = null;
+      _loaded = false;
+    });
   }
 
   @override
@@ -87,13 +104,14 @@ class _HomeBannerState extends State<HomeBanner> {
   @override
   void dispose() {
     Ads.ready.removeListener(_load);
+    Premium.active.removeListener(_onPremium);
     _ad?.dispose();
     super.dispose();
   }
 
   /// (Re)loads when ads become allowed, or when the width changes (rotation).
   Future<void> _load() async {
-    if (!Ads.ready.value || !mounted) return;
+    if (!Ads.ready.value || Premium.active.value || !mounted) return;
     final width = MediaQuery.sizeOf(context).width.truncate();
     if (width == _width) return;
     _width = width;

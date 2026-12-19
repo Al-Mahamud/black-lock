@@ -3,6 +3,8 @@
 import 'dart:io';
 
 import 'package:black_lock/main.dart';
+import 'package:black_lock/premium.dart';
+import 'package:black_lock/premium_page.dart';
 import 'package:black_lock/shape_pages.dart';
 import 'package:black_lock/theme.dart';
 import 'package:flutter/material.dart';
@@ -56,6 +58,11 @@ void main() {
             'canAddTile' => true,
             'checkShape' => 'ok',
             'shapesMatch' => true,
+            'getQuota' => {
+              'limitMs': 30 * 3600000,
+              'remainingMs': 18 * 3600000 + 20 * 60000,
+              'periodEndMs': DateTime(2027, 1, 18).millisecondsSinceEpoch,
+            },
             _ => null,
           },
         );
@@ -100,6 +107,8 @@ void main() {
   const zShape = <double>[-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5];
 
   testWidgets('4 unlock shape', (tester) async {
+    Premium.active.value = true;
+    addTearDown(() => Premium.active.value = false);
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -150,6 +159,21 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('screenshots/5-draw-again.png'),
+    );
+  });
+
+  testWidgets('6 premium', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: BL.theme(),
+        home: const PremiumPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screenshots/6-premium.png'),
     );
   });
 }

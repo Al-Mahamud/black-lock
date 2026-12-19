@@ -20,7 +20,9 @@ class BlackOverlayView(context: Context, private val onUnlock: () -> Unit) : Vie
 
     private val density = resources.displayMetrics.density
     private val detector: UnlockGesture =
-        ShapeStore.load(context)?.let { ShapeUnlockDetector(it, density) }
+        // A saved shape counts only with Premium (it stays saved if Premium is refunded).
+        ShapeStore.load(context)?.takeIf { Plan.isPremium(context) }
+            ?.let { ShapeUnlockDetector(it, density) }
             ?: VGestureDetector(minArmPx = 70 * density)
 
     /** True when unlocking takes the user's own shape rather than the default V. */

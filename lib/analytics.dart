@@ -18,6 +18,10 @@ class Analytics {
     }
   }
 
+  static void setUserProperty(String name, String value) {
+    _fa?.setUserProperty(name: name, value: value).catchError((_) {});
+  }
+
   static void log(String event, [Map<String, Object>? params]) {
     _fa?.logEvent(name: event, parameters: params).catchError((_) {});
   }
