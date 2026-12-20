@@ -14,6 +14,12 @@ class Ads {
   /// Google's sample banner unit: safe to tap, always fills.
   static const _testBanner = 'ca-app-pub-3940256099942544/9214589741';
 
+  /// Phones that always get test ads, even from the real ad unit, so the developer can't
+  /// tap a real ad by accident. The ID is printed in logcat ("Use RequestConfiguration…").
+  static const _testDevices = [
+    '89A17D0BFB98BE979BCF443AAC6D0462', // developer's Galaxy A50
+  ];
+
   /// The real banner unit: Apps → Black Lock → Ad units → Home banner.
   static const _realBanner = 'ca-app-pub-5015322877513236/2730410890';
 
@@ -51,6 +57,9 @@ class Ads {
         await info.getPrivacyOptionsRequirementStatus() ==
         PrivacyOptionsRequirementStatus.required;
     if (!ready.value && await info.canRequestAds()) {
+      await MobileAds.instance.updateRequestConfiguration(
+        RequestConfiguration(testDeviceIds: _testDevices),
+      );
       await MobileAds.instance.initialize();
       ready.value = true;
     }
