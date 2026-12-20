@@ -42,7 +42,10 @@ void main() {
   setUp(() {
     final view =
         TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
-    view.physicalSize = const Size(1080, 2340);
+    view.physicalSize = const Size(
+      1080,
+      2160,
+    ); // 2:1, the tallest Google Play accepts
     view.devicePixelRatio = 2.75;
     TestWidgetsFlutterBinding
         .instance

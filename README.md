@@ -6,6 +6,8 @@ Android app (Flutter UI + native Kotlin lock) that turns the screen pure black a
 touches, while whatever is underneath (video, music, navigation) keeps running.
 To unlock, draw your **unlock shape** with one finger: a **V** by default, or any one-stroke shape you set in the app.
 
+Website: https://al-mahamud.github.io/black-lock/ · [Privacy Policy](https://al-mahamud.github.io/black-lock/privacy.html) · Google Play listing texts and graphics: [`docs/store/`](docs/store/listing.md)
+
 ## Screenshots
 
 <table>
